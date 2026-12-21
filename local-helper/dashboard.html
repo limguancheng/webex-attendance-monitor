@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Webex Monitor</title><style>
+body{font:16px Segoe UI,Arial,sans-serif;max-width:700px;margin:40px auto;padding:0 22px;color:#152536;background:#f7f9fc}h1{font-size:30px;margin:0 0 8px;color:#12304a}.muted{color:#5d7185;margin:0 0 28px}label{display:block;margin:18px 0 7px;font-weight:600}input[type=number]{box-sizing:border-box;padding:10px 12px;font-size:16px;width:180px;border:1px solid #b9c8d6;border-radius:7px;background:#fff}button{padding:10px 15px;margin:12px 8px 0 0;font-size:14px;font-weight:600;border:1px solid #b5c6d6;border-radius:7px;background:#fff;color:#173852;cursor:pointer}button:hover{background:#eef5fb;border-color:#6c9abc}#timer{font-size:46px;font-weight:700;color:#075985;margin:4px 0 12px}#box{margin-top:24px;padding:22px;background:#fff;border:1px solid #d8e2eb;border-radius:12px;box-shadow:0 6px 20px #1738520d}#message{white-space:pre-wrap;color:#4c6174}.actions{margin:12px 0}.toggle{font-weight:500;color:#334e68}
+</style></head><body>
+<h1>Webex participant monitor</h1><p class="muted">Keep the Webex meeting tab visible and active while monitoring.</p>
+<label for="threshold">Trigger at or below this participant count</label><input id="threshold" type="number" min="1" max="9999" value="60">
+<label for="duration">Countdown duration (seconds)</label><input id="duration" type="number" min="1" max="10800" value="300">
+<div class="actions"><button id="calX">Capture Webex X position</button><button id="calConfirm">Capture confirmation position</button></div>
+<p><label class="toggle"><input id="realClick" type="checkbox"> Allow real mouse clicks after countdown (off = dry run)</label></p>
+<button id="start">Start monitoring</button><button id="stop">Stop</button>
+<div id="box"><div id="timer">0:00</div><div>Participants: <strong id="count">not detected</strong></div><div id="phase">Waiting to start</div><p id="message">Open Webex and start the extension monitor.</p></div>
+<script>
+const $=id=>document.getElementById(id);let busy=false;let dirty=false;
+async function request(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}:{});return r.json()}
+async function refresh(){try{const s=await request('/api/state');if(!busy&&!dirty){$('threshold').value=s.threshold;$('duration').value=s.durationSeconds;$('realClick').checked=s.realClick}$('count').textContent=s.count??'not detected';$('phase').textContent=s.phaseText;$('message').textContent=s.message;const n=s.remainingSeconds??0;$('timer').textContent=`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`}catch{$('message').textContent='Helper disconnected. Start LocalMonitor.ps1 again.'}}
+['calX','calConfirm'].forEach(id=>$(id).onclick=async()=>{await request('/api/calibrate',{target:id==='calX'?'x':'confirm'});dirty=true});
+['threshold','duration','realClick'].forEach(id=>$(id).addEventListener('input',()=>{dirty=true}));
+$('start').onclick=async()=>{busy=true;await request('/api/config',{enabled:true,threshold:Number($('threshold').value),durationSeconds:Number($('duration').value),realClick:$('realClick').checked});dirty=false;$('message').textContent='Monitoring enabled. Now start the extension on the Webex tab.'};
+$('stop').onclick=async()=>{busy=false;dirty=false;await request('/api/config',{enabled:false});await refresh()};setInterval(refresh,500);refresh();
+</script></body></html>
